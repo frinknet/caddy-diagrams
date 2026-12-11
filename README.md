@@ -10,7 +10,7 @@ Three surfaces, one renderer:
 | Surface | Module ID | Use |
 | --- | --- | --- |
 | Handler directive | `http.handlers.diagram` | serve diagram sources, markdown, or CSS |
-| Template extension | `http.handlers.templates.functions.diagram` | `{{ diagram }}`, `{{ diagramCSS }}`, `{{ diagramMarkdown }}` |
+| Template extension | `http.handlers.templates.functions.diagram` | `{{ diagram }}`, `{{ diagramCSS }}` |
 | Markdown renderer | (inside the handler) | injects the stylesheet once per page |
 
 ## Install
@@ -102,17 +102,19 @@ templates {
 Then, in a template:
 
 ```html
-<head>{{ diagramCSS }}</head>
+<head></head>
 <body>
   {{ diagram "mermaid" "flowchart TD\n  A --> B" }}
   {{ diagram "auto" "digraph { a -> b }" }}
-  {{ diagramMarkdown "# Rendered markdown" }}
 </body>
 ```
 
-`{{ diagram <type> <body> }}` renders a standalone figure. `auto` detects the
-language from the body. `css` returns the stylesheet. `markdown` renders the body
-as markdown with diagram support.
+`{{ diagram <type> <body> }}` renders a standalone figure and embeds the
+stylesheet, so no separate CSS call is needed. `auto` detects the language from
+the body. `css` returns the stylesheet on its own. Every supported fence flavor
+(`mermaid`, `d2`, `dot`, `graphviz`, `plantuml`, `chart`, `echarts`) renders the
+body directly as that diagram type. `{{ diagramCSS }}` is optional; use it only
+when you want the stylesheet separate from the figures.
 
 ## Markdown
 
@@ -127,6 +129,31 @@ flowchart TD
 
 The stylesheet is inserted once at the top of the response. Fences in other
 languages are left as ordinary code blocks.
+
+## Goldmark extension (caddy-templates)
+
+When caddy-templates is used instead of Caddy's stock templates handler, the
+`markdown` template function renders Markdown with Goldmark. caddy-diagrams
+registers a `goldmark.extensions.diagram` module, so diagram fences render in
+that processor too:
+
+```caddyfile
+templates {
+	markdown {
+		extension diagram {
+			theme dark
+			error_mode fail
+			timeout 10s
+		}
+	}
+}
+```
+
+The extension is matched structurally, so no build tag or caddy-templates
+import is required in caddy-diagrams; it is discovered automatically whenever
+both plugins are built into the same Caddy binary. Stock Caddy never looks in
+the `goldmark.extensions` namespace, so the module registers harmlessly but is
+never applied without caddy-templates.
 
 ## Options
 

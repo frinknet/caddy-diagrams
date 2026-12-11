@@ -46,23 +46,21 @@ func (t *TemplateFunctions) Validate() error {
 // CustomTemplateFunctions implements the templates.CustomFunctions interface.
 func (t *TemplateFunctions) CustomTemplateFunctions() template.FuncMap {
 	return template.FuncMap{
-		"diagram":         t.funcDiagram,
-		"diagramCSS":      t.funcDiagramCSS,
-		"diagramMarkdown": t.funcDiagramMarkdown,
+		"diagram":    t.funcDiagram,
+		"diagramCSS": t.funcDiagramCSS,
 	}
 }
 
 // funcDiagram renders {{ diagram type body }}. The css type returns the
-// reference stylesheet wrapped in a style element; markdown renders the body as
-// a markdown document; every diagram language renders a standalone figure.
+// reference stylesheet wrapped in a style element; auto detects the fence
+// flavor from the body; every diagram language (mermaid, d2, dot, ...) renders
+// a standalone figure.
 func (t *TemplateFunctions) funcDiagram(typ, body string) (template.HTML, error) {
 	typ = NormalizeType(typ)
 
 	switch typ {
 	case TypeCSS:
 		return template.HTML("<style>" + diagrams.DefaultCSS() + "</style>"), nil
-	case TypeMarkdown:
-		return t.funcDiagramMarkdown(body)
 	case TypeAuto:
 		typ = DetectLanguage("", body)
 	}
@@ -78,23 +76,10 @@ func (t *TemplateFunctions) funcDiagram(typ, body string) (template.HTML, error)
 	if err != nil {
 		return "", err
 	}
-	return template.HTML(fragment), nil
+	return template.HTML("<style>" + diagrams.DefaultCSS() + "</style>\n" + fragment), nil
 }
 
 // funcDiagramCSS returns the reference stylesheet wrapped in a style element.
 func (t *TemplateFunctions) funcDiagramCSS() template.HTML {
 	return template.HTML("<style>" + diagrams.DefaultCSS() + "</style>")
-}
-
-// funcDiagramMarkdown renders a markdown document with diagram support and
-// injects the stylesheet once when a diagram is present.
-func (t *TemplateFunctions) funcDiagramMarkdown(body string) (template.HTML, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), t.timeout())
-	defer cancel()
-
-	out, err := RenderMarkdown(ctx, body, t.Config.options()...)
-	if err != nil {
-		return "", err
-	}
-	return template.HTML(out), nil
 }
