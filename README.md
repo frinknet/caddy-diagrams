@@ -27,10 +27,14 @@ The repository also builds a scratch image tagged `caddy-diagrams:test` with
 ```caddyfile
 diagram [<matcher>] <type> [<path>] {
 	root <dir>
+	source <file|graphql>
+	endpoint <url>
+	field <field>
+	header <key> <value>
 	theme <auto|light|dark|neutral>
-	error_mode <svg_card|code_block|fail>
+	errormode <svg_card|code_block|fail>
 	timeout <duration>
-	d2_layout <dagre>
+	layout <dagre>
 	languages <lang...>
 }
 ```
@@ -41,6 +45,7 @@ diagram [<matcher>] <type> [<path>] {
 - `mermaid`, `mmd`, `d2`, `plantuml`, `puml`, `dot`, `graphviz`, `chart`, `echarts` — a specific language.
 - `markdown` — render a markdown document with diagram support.
 - `css` — serve the reference stylesheet.
+- `render` — POST endpoint: accepts diagram source in request body, returns `image/svg+xml`. Used by `diagraph` subscription clients to refresh diagrams.
 
 `<path>` is optional. Without it, the handler matches:
 
@@ -50,6 +55,55 @@ diagram [<matcher>] <type> [<path>] {
 
 With it, the handler matches that path exactly, as a prefix when it ends in `/`,
 or as a glob when it contains `*`.
+
+### GraphQL source (`diagraph` fences)
+
+When `source graphql` is set on a `markdown` handler, `diagraph` fenced code
+blocks in Markdown are resolved through a GraphQL endpoint instead of treated as
+diagram source directly:
+
+```caddyfile
+diagram markdown /docs/*.md {
+    source graphql
+    endpoint /graphql
+    field diagramName
+    header Authorization "Bearer xxx"
+    theme dark
+    errormode svg_card
+    timeout 5s
+    layout dagre
+    languages mermaid d2
+}
+```
+
+```markdown
+```diagraph
+#endpoint=/graphql
+#layout=LR
+#format=mermaid
+subscription diagramName() {
+    services {
+        name
+        dependsOn {
+            name
+        }
+    }
+}
+```
+```
+
+- Lines starting with `#` inside the fence are directives (`#endpoint`,
+  `#layout`, `#format`, `#errormode`, `#timeout`).
+- Everything after the last `#` line is the GraphQL operation body (`query` or
+  `subscription`).
+- `#endpoint` defaults to `/graphql` (local loopback). Per-fence overrides the
+  Caddyfile `endpoint`.
+- `query diagramName() { ... }` renders once as static SVG.
+- `subscription diagramName() { ... }` renders initially, then a client script
+  polls the endpoint every 5s, re-renders via `POST /_diagrams/render`, and swaps
+  `figure.outerHTML` when data changes.
+- The GraphQL response must return diagram source as a string — either the field
+  named by `field`/`#field`, or the first string leaf under `data`.
 
 A typical route puts the handler ahead of `file_server`:
 
@@ -93,7 +147,7 @@ templates {
 	extensions {
 		diagram {
 			theme dark
-			error_mode fail
+			errormode fail
 		}
 	}
 }
@@ -142,7 +196,7 @@ templates {
 	markdown {
 		extension diagram {
 			theme dark
-			error_mode fail
+			errormode fail
 			timeout 10s
 		}
 	}
@@ -162,10 +216,14 @@ All options are available in the handler block and the template extension block:
 | Option | Default | Notes |
 | --- | --- | --- |
 | `theme` | `auto` | `auto`, `light`, `dark`, or `neutral` |
-| `error_mode` | `svg_card` | `svg_card`, `code_block`, or `fail` |
+| `errormode` | `svg_card` | `svg_card`, `code_block`, or `fail` |
 | `timeout` | `5s` | per-render timeout |
-| `d2_layout` | `dagre` | only `dagre` is accepted |
+| `layout` | `dagre` | only `dagre` is accepted |
 | `languages` | all | restrict which fences are intercepted |
+| `source` | `file` | `file` or `graphql` |
+| `endpoint` | `/graphql` | GraphQL endpoint URL |
+| `field` | unset | field path in response data containing diagram source |
+| `header` | unset | alternating key/value pairs, repeatable |
 
 ## Build and test
 

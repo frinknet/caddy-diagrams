@@ -19,7 +19,7 @@
 
 	handle /fail.mmd {
 		diagram auto {
-			error_mode fail
+			errormode fail
 		}
 	}
 

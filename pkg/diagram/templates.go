@@ -54,9 +54,37 @@ func (t *TemplateFunctions) CustomTemplateFunctions() template.FuncMap {
 // funcDiagram renders {{ diagram type body }}. The css type returns the
 // reference stylesheet wrapped in a style element; auto detects the fence
 // flavor from the body; every diagram language (mermaid, d2, dot, ...) renders
-// a standalone figure.
+// a standalone figure. When source is graphql, body is treated as a GraphQL
+// query and diagram source is fetched from the configured endpoint.
 func (t *TemplateFunctions) funcDiagram(typ, body string) (template.HTML, error) {
 	typ = NormalizeType(typ)
+
+	if t.Source == "graphql" {
+		ctx, cancel := context.WithTimeout(context.Background(), t.timeout())
+		defer cancel()
+
+		source, err := fetchGraphQL(ctx, t.Endpoint, body, t.Headers, t.timeout())
+		if err != nil {
+			return "", fmt.Errorf("fetching graphql diagram source: %w", err)
+		}
+
+		if typ == TypeAuto {
+			typ = DetectDiagramFormat(source)
+		}
+
+		if !IsDiagramLanguage(typ) {
+			return "", fmt.Errorf("unsupported diagram type %q", typ)
+		}
+
+		ctx, cancel = context.WithTimeout(context.Background(), t.timeout())
+		defer cancel()
+
+		fragment, err := diagrams.RenderStandalone(ctx, typ, source, t.Config.options()...)
+		if err != nil {
+			return "", err
+		}
+		return template.HTML("<style>" + diagrams.DefaultCSS() + "</style>\n" + fragment), nil
+	}
 
 	switch typ {
 	case TypeCSS:

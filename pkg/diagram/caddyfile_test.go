@@ -28,17 +28,59 @@ func TestHandlerUnmarshalCaddyfile(t *testing.T) {
 			name: "block options",
 			in: `diagram dot {
 				theme dark
-				error_mode fail
+				errormode fail
 				timeout 2s
-				d2_layout dagre
+				layout dagre
 			}`,
 			want: Handler{
 				Type: "dot",
 				Config: Config{
 					Theme:     "dark",
-					ErrorMode: "fail",
+					Errormode: "fail",
 					Timeout:   caddy.Duration(2 * time.Second),
-					D2Layout:  "dagre",
+					Layout:    "dagre",
+				},
+			},
+		},
+		{
+			name: "graphql source block options",
+			in: `diagram markdown /docs/*.md {
+				source graphql
+				endpoint /graphql
+				field diagramName
+				header Authorization "Bearer xxx"
+				theme dark
+				errormode svg_card
+				timeout 5s
+				layout dagre
+			}`,
+			want: Handler{
+				Type: "markdown",
+				Path: "/docs/*.md",
+				Config: Config{
+					Source:    "graphql",
+					Endpoint:  "/graphql",
+					Field:     "diagramName",
+					Headers:   []string{"Authorization", "Bearer xxx"},
+					Theme:     "dark",
+					Errormode: "svg_card",
+					Timeout:   caddy.Duration(5 * time.Second),
+					Layout:    "dagre",
+				},
+			},
+		},
+		{
+			name: "sse with endpoint and layout",
+			in: `diagram sse /_diagrams/stream {
+				endpoint https://api.example.com/graphql
+				layout dagre
+			}`,
+			want: Handler{
+				Type: "sse",
+				Path: "/_diagrams/stream",
+				Config: Config{
+					Endpoint: "https://api.example.com/graphql",
+					Layout:   "dagre",
 				},
 			},
 		},
@@ -57,14 +99,14 @@ func TestHandlerUnmarshalCaddyfile(t *testing.T) {
 			if h.Theme != tt.want.Theme {
 				t.Errorf("Theme = %q, want %q", h.Theme, tt.want.Theme)
 			}
-			if h.ErrorMode != tt.want.ErrorMode {
-				t.Errorf("ErrorMode = %q, want %q", h.ErrorMode, tt.want.ErrorMode)
+			if h.Errormode != tt.want.Errormode {
+				t.Errorf("Errormode = %q, want %q", h.Errormode, tt.want.Errormode)
 			}
 			if h.Timeout != tt.want.Timeout {
 				t.Errorf("Timeout = %v, want %v", h.Timeout, tt.want.Timeout)
 			}
-			if h.D2Layout != tt.want.D2Layout {
-				t.Errorf("D2Layout = %q, want %q", h.D2Layout, tt.want.D2Layout)
+			if h.Layout != tt.want.Layout {
+				t.Errorf("Layout = %q, want %q", h.Layout, tt.want.Layout)
 			}
 		})
 	}
@@ -81,7 +123,7 @@ func TestTemplateFunctionsUnmarshalCaddyfile(t *testing.T) {
 	var tf TemplateFunctions
 	if err := tf.UnmarshalCaddyfile(caddyfile.NewTestDispenser(`diagram {
 		theme dark
-		error_mode code_block
+		errormode code_block
 		timeout 3s
 	}`)); err != nil {
 		t.Fatalf("UnmarshalCaddyfile() error = %v", err)
@@ -89,8 +131,8 @@ func TestTemplateFunctionsUnmarshalCaddyfile(t *testing.T) {
 	if tf.Theme != "dark" {
 		t.Errorf("Theme = %q, want dark", tf.Theme)
 	}
-	if tf.ErrorMode != "code_block" {
-		t.Errorf("ErrorMode = %q, want code_block", tf.ErrorMode)
+	if tf.Errormode != "code_block" {
+		t.Errorf("Errormode = %q, want code_block", tf.Errormode)
 	}
 	if tf.Timeout != caddy.Duration(3*time.Second) {
 		t.Errorf("Timeout = %v, want 3s", tf.Timeout)

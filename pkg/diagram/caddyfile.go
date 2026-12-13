@@ -25,9 +25,9 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 //	diagram [<matcher>] <type> [<path>] {
 //		root <path>
 //		theme <auto|light|dark|neutral>
-//		error_mode <svg_card|code_block|fail>
+//		errormode <svg_card|code_block|fail>
 //		timeout <duration>
-//		d2_layout <dagre>
+//		layout <dagre>
 //		languages <lang...>
 //	}
 func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
@@ -57,11 +57,11 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				return d.ArgErr()
 			}
 			h.Theme = d.Val()
-		case "error_mode":
+		case "errormode":
 			if !d.NextArg() {
 				return d.ArgErr()
 			}
-			h.ErrorMode = d.Val()
+			h.Errormode = d.Val()
 		case "timeout":
 			if !d.NextArg() {
 				return d.ArgErr()
@@ -71,13 +71,33 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				return d.Errf("invalid timeout: %v", err)
 			}
 			h.Timeout = caddy.Duration(dur)
-		case "d2_layout":
+		case "layout":
 			if !d.NextArg() {
 				return d.ArgErr()
 			}
-			h.D2Layout = d.Val()
+			h.Layout = d.Val()
 		case "languages":
 			h.Languages = d.RemainingArgs()
+		case "source":
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+			h.Source = d.Val()
+		case "endpoint":
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+			h.Endpoint = d.Val()
+		case "field":
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+			h.Field = d.Val()
+		case "header":
+			if len(d.RemainingArgs()) < 2 {
+				return d.ArgErr()
+			}
+			h.Headers = append(h.Headers, d.RemainingArgs()...)
 		default:
 			return d.Errf("unrecognized option %q", d.Val())
 		}
@@ -89,9 +109,9 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 //
 //	diagram {
 //		theme <auto|light|dark|neutral>
-//		error_mode <svg_card|code_block|fail>
+//		errormode <svg_card|code_block|fail>
 //		timeout <duration>
-//		d2_layout <dagre>
+//		layout <dagre>
 //		languages <lang...>
 //	}
 func (t *TemplateFunctions) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
@@ -104,11 +124,11 @@ func (t *TemplateFunctions) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				return d.ArgErr()
 			}
 			t.Theme = d.Val()
-		case "error_mode":
+		case "errormode":
 			if !d.NextArg() {
 				return d.ArgErr()
 			}
-			t.ErrorMode = d.Val()
+			t.Errormode = d.Val()
 		case "timeout":
 			if !d.NextArg() {
 				return d.ArgErr()
@@ -118,11 +138,11 @@ func (t *TemplateFunctions) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				return d.Errf("invalid timeout: %v", err)
 			}
 			t.Timeout = caddy.Duration(dur)
-		case "d2_layout":
+		case "layout":
 			if !d.NextArg() {
 				return d.ArgErr()
 			}
-			t.D2Layout = d.Val()
+			t.Layout = d.Val()
 		case "languages":
 			t.Languages = d.RemainingArgs()
 		default:

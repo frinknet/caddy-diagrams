@@ -30,6 +30,10 @@ const (
 	TypeCSS = "css"
 	// TypeMarkdown renders a markdown document with diagram support.
 	TypeMarkdown = "markdown"
+	// TypeRender renders diagram source from POST body as SVG.
+	TypeRender = "render"
+	// TypeSSE streams GraphQL subscription updates as Server-Sent Events.
+	TypeSSE = "sse"
 )
 
 // Config holds the rendering options shared by the handler and the template
@@ -38,18 +42,35 @@ type Config struct {
 	// Theme is one of auto, light, dark, or neutral. Default: auto.
 	Theme string `json:"theme,omitempty"`
 
-	// ErrorMode controls how invalid diagrams are rendered: svg_card (default),
+	// Errormode controls how invalid diagrams are rendered: svg_card (default),
 	// code_block, or fail.
-	ErrorMode string `json:"error_mode,omitempty"`
+	Errormode string `json:"errormode,omitempty"`
 
 	// Timeout bounds each render. Default: 5s.
 	Timeout caddy.Duration `json:"timeout,omitempty"`
 
-	// D2Layout selects the D2 layout. Only dagre is supported.
-	D2Layout string `json:"d2_layout,omitempty"`
+	// Layout selects the D2 layout. Only dagre is supported.
+	Layout string `json:"layout,omitempty"`
 
 	// Languages restricts which fence languages are intercepted. Default: all.
 	Languages []string `json:"languages,omitempty"`
+
+	// Source is where diagram source comes from: "file" (default) or "graphql".
+	// When graphql, the handler fetches from Endpoint instead of reading a file.
+	Source string `json:"source,omitempty"`
+
+	// Endpoint is the default GraphQL endpoint URL when Source is graphql.
+	Endpoint string `json:"endpoint,omitempty"`
+
+	// Field is the field path in response data containing the diagram
+	// source. When empty, the first string leaf under data is used.
+	Field string `json:"field,omitempty"`
+
+	// Headers are alternating key/value pairs sent with each request.
+	Headers []string `json:"headers,omitempty"`
+
+	// SubscriptionQuery is the GraphQL subscription operation for SSE streaming.
+	SubscriptionQuery string `json:"subscriptionquery,omitempty"`
 }
 
 // Validate checks the configuration values.
@@ -60,18 +81,18 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("invalid theme %q: must be auto, light, dark, or neutral", c.Theme)
 	}
 
-	switch strings.ToLower(c.ErrorMode) {
+	switch strings.ToLower(c.Errormode) {
 	case "", string(diagrams.ErrorSVGCard), string(diagrams.ErrorCodeBlock), string(diagrams.ErrorFail):
 	default:
-		return fmt.Errorf("invalid error_mode %q: must be svg_card, code_block, or fail", c.ErrorMode)
+		return fmt.Errorf("invalid errormode %q: must be svg_card, code_block, or fail", c.Errormode)
 	}
 
 	if c.Timeout < 0 {
 		return fmt.Errorf("timeout must not be negative")
 	}
 
-	if c.D2Layout != "" && c.D2Layout != "dagre" {
-		return fmt.Errorf("invalid d2_layout %q: only dagre is supported", c.D2Layout)
+	if c.Layout != "" && c.Layout != "dagre" {
+		return fmt.Errorf("invalid layout %q: only dagre is supported", c.Layout)
 	}
 
 	return nil
@@ -82,14 +103,14 @@ func (c *Config) options() []diagrams.Option {
 	if c.Theme != "" {
 		opts = append(opts, diagrams.WithTheme(c.Theme))
 	}
-	if c.ErrorMode != "" {
-		opts = append(opts, diagrams.WithErrorMode(diagrams.ErrorMode(c.ErrorMode)))
+	if c.Errormode != "" {
+		opts = append(opts, diagrams.WithErrorMode(diagrams.ErrorMode(c.Errormode)))
 	}
 	if c.Timeout > 0 {
 		opts = append(opts, diagrams.WithTimeout(time.Duration(c.Timeout)))
 	}
-	if c.D2Layout != "" {
-		opts = append(opts, diagrams.WithD2Layout(c.D2Layout))
+	if c.Layout != "" {
+		opts = append(opts, diagrams.WithD2Layout(c.Layout))
 	}
 	if len(c.Languages) > 0 {
 		opts = append(opts, diagrams.WithLanguages(c.Languages...))
@@ -112,7 +133,7 @@ func NormalizeType(t string) string {
 // SupportedType reports whether t is a diagram language, auto, css, or markdown.
 func SupportedType(t string) bool {
 	switch NormalizeType(t) {
-	case TypeAuto, TypeCSS, TypeMarkdown,
+	case TypeAuto, TypeCSS, TypeMarkdown, TypeRender, TypeSSE,
 		"mermaid", "mmd", "d2", "plantuml", "puml",
 		"dot", "graphviz", "chart", "echarts":
 		return true

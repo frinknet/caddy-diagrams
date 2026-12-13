@@ -83,13 +83,13 @@ func TestConfigValidate(t *testing.T) {
 		{"theme auto", Config{Theme: "auto"}, false},
 		{"theme dark", Config{Theme: "dark"}, false},
 		{"theme bad", Config{Theme: "neon"}, true},
-		{"error mode svg_card", Config{ErrorMode: "svg_card"}, false},
-		{"error mode code_block", Config{ErrorMode: "code_block"}, false},
-		{"error mode fail", Config{ErrorMode: "fail"}, false},
-		{"error mode bad", Config{ErrorMode: "nope"}, true},
+		{"errormode svg_card", Config{Errormode: "svg_card"}, false},
+		{"errormode code_block", Config{Errormode: "code_block"}, false},
+		{"errormode fail", Config{Errormode: "fail"}, false},
+		{"errormode bad", Config{Errormode: "nope"}, true},
 		{"negative timeout", Config{Timeout: -1}, true},
-		{"d2 dagre", Config{D2Layout: "dagre"}, false},
-		{"d2 elk", Config{D2Layout: "elk"}, true},
+		{"layout dagre", Config{Layout: "dagre"}, false},
+		{"layout elk", Config{Layout: "elk"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.cfg.Validate()
